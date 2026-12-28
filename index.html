@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" id="vp" content="width=device-width,initial-scale=1">
+<title>Arise Tracker</title>
+<style>
+:root{--bg:#050816;--card:#0a1024;--line:#1b2342;--tx:#eef0ff;--mu:#8b93b8;--v:#5b35e0;--g:#22c58b;--b:#3b7cff;--o:#f5822a;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font:13px/1.4 Inter,system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit;background:#111936;border:1px solid var(--line);border-radius:7px;padding:6px 9px;max-width:100%}
+button{cursor:pointer}.on{background:var(--v)!important}
+#app{display:grid;grid-template-columns:150px 1fr;min-height:100vh}
+nav{border-right:1px solid var(--line);padding:16px 8px;display:flex;flex-direction:column;gap:4px}
+nav h2{margin:0 6px 14px}nav button{border:0;background:none;text-align:left;padding:10px}
+header{position:relative;padding:54px 22px 28px;overflow:hidden;background:linear-gradient(#152047,#6b4a70 70%,#d98a5c)}
+header:before,header:after{content:"";position:absolute;inset:40% 0 0;background:#1a2147;clip-path:polygon(0 70%,18% 25%,32% 60%,55% 15%,72% 55%,86% 30%,100% 65%,100% 100%,0 100%)}
+header:after{inset:65% 0 0;background:var(--bg);opacity:.85}
+header>*{position:relative;z-index:1}header h1{font-size:34px}
+.top{position:absolute;top:12px;right:14px;display:flex;gap:8px;align-items:center;z-index:2}
+.av{width:36px;height:36px;border-radius:50%;object-fit:cover;background:var(--v);border:2px solid #fff8}
+main{padding:12px;display:grid;gap:10px;grid-template-columns:repeat(12,1fr);min-width:0}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;grid-column:span 4;min-width:0}
+h3{font-size:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.s{grid-column:span 3}.s b{font-size:24px;display:block}.w{grid-column:span 8}.f{grid-column:span 12}
+.row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.row>span{flex:1;min-width:0;overflow-wrap:anywhere}.done{text-decoration:line-through;color:var(--mu)}
+.x{border:0;background:none;color:var(--mu)}
+form{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}form input[name=t]{flex:1;min-width:90px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.d{min-height:58px;border:1px solid var(--line);padding:3px;cursor:pointer}.d.sel{background:#1c1750}.d.hoy>i{background:var(--v);border-radius:9px;padding:0 5px}
+i{font-style:normal}.ev{display:block;font-size:10px;background:#291b63;border-radius:4px;padding:2px 3px;margin-top:2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dot{width:19px;height:19px;border-radius:50%;padding:0;font-size:11px}.dot.on{background:var(--g)!important}
+progress{width:100%;height:6px;accent-color:var(--v)}input[type=range]{width:100%;padding:0;accent-color:var(--g)}
+.q{font-size:19px;background:linear-gradient(140deg,#24306a,#0a1024);display:flex;align-items:center}
+dialog{margin:auto;background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:14px;padding:18px;width:290px}dialog form{flex-direction:column}
+/* móvil */
+.m #app{display:block;max-width:460px;margin:auto;padding-bottom:70px}
+.m nav{position:fixed;bottom:0;left:0;right:0;z-index:9;flex-direction:row;overflow-x:auto;background:var(--card);border-top:1px solid var(--line);padding:6px}
+.m nav h2{display:none}.m nav button{white-space:nowrap}
+.m section{grid-column:span 12}.m .s{grid-column:span 6}.m header{padding-top:62px}
+.m .ev{font-size:0;height:5px;padding:0;background:var(--v)}
+.big{font-size:64px;text-align:center}.bar{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:8px 0}a{text-decoration:none}table{border-collapse:collapse}td{border:1px solid var(--line);padding:3px 6px;white-space:nowrap}
+</style></head><body>
+<div id="app">
+<nav id="nav"></nav>
+<div style="min-width:0">
+<header><div class="top"><select id="mode" aria-label="Vista"><option value="auto">Auto</option><option value="m">Móvil</option><option value="pc">PC</option></select><button id="edit">Editar perfil</button><img id="av" class="av" alt="Foto"></div>
+<h1>Arise Tracker</h1><p id="hi"></p></header>
+<main id="main"></main>
+</div></div>
+<dialog id="dlg"><h3>Tu perfil</h3><form id="pf">
+<input name="n" placeholder="Nombre"><input name="a" type="number" min="1" max="120" placeholder="Edad">
+<label>Foto <input name="p" type="file" accept="image/*"></label><button class="on">Guardar perfil</button></form></dialog>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+const $=s=>document.querySelector(s),K='lifeplanner';
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let S={n:'',a:'',p:'',mode:'auto',tasks:[{t:'Planificar la semana'}],notes:[{t:'Sé constante.'}],events:[],habits:[{t:'Ejercicio',d:{}},{t:'Leer',d:{}}],folders:[],cid:'',goals:[{t:'Terminar el curso',v:30}],week:[{t:'Estudiar 5 días',v:20}],journal:[],focus:{}};
+try{Object.assign(S,JSON.parse(localStorage.getItem(K)))}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){alert('No se pudo guardar en este navegador')}};
+let ref=new Date(),sel=iso(ref),view='Mes',page='Inicio',timer=null;
+const pages=['Inicio','Enfoque','Proyectos','Tareas','Calendario','Hábitos','Metas','Diario','Notas'];
+const form=(k,ph,extra='')=>`<form data-add="${k}"><input name="t" placeholder="${ph}" required>${extra}<button>Añadir</button></form>`;
+const del=(k,i)=>`<button class="x" data-del="${k}:${i}" aria-label="Borrar">✕</button>`;
+const box=(c,t,h)=>`<section class="${c}"><h3>${t}</h3>${h}</section>`;
+const checks=k=>S[k].map((x,i)=>`<div class="row"><input type="checkbox" data-chk="${i}" ${x.ok?'checked':''}><span class="${x.ok?'done':''}">${esc(x.t)}</span>${del(k,i)}</div>`).join('');
+const goals=k=>S[k].map((x,i)=>`<div class="row"><span>${esc(x.t)} · <i id="${k}${i}">${x.v}</i>%<input type="range" value="${x.v}" data-range="${k}:${i}"></span>${del(k,i)}</div>`).join('');
+const hm=s=>`${s/3600|0}h ${s/60%60|0}m ${s%60}s`;
+function calendar(){
+ let y=ref.getFullYear(),m=ref.getMonth(),start,n;
+ if(view=='Mes'){start=new Date(y,m,1);start.setDate(1-start.getDay());n=42}
+ else{start=new Date(ref);if(view=='Semana'){start.setDate(start.getDate()-start.getDay());n=7}else n=1}
+ let h=`<div class="row"><button data-mv="-1">‹</button><span style="text-align:center">${ref.toLocaleDateString('es',{month:'long',year:'numeric',day:view=='Día'?'numeric':undefined})}</span><button data-mv="1">›</button>${['Mes','Semana','Día'].map(v=>`<button data-view="${v}" class="${v==view?'on':''}">${v}</button>`).join('')}</div><div class="cal" ${n==1?'style="grid-template-columns:1fr"':''}>`;
+ if(n>1)h+=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'].map(d=>`<b>${d}</b>`).join('');
+ for(let j=0;j<n;j++){let d=new Date(start);d.setDate(d.getDate()+j);let k=iso(d);
+  h+=`<div class="d ${k==sel?'sel':''} ${k==iso(new Date)?'hoy':''}" data-day="${k}" style="${d.getMonth()!=m&&view=='Mes'?'opacity:.35':''}"><i>${d.getDate()}</i>${S.events.filter(e=>e.d==k).map(e=>`<span class="ev">${esc(e.h)} ${esc(e.t)}</span>`).join('')}</div>`}
+ h+=`</div><p style="margin-top:8px">Eventos del ${sel}</p>`+S.events.map((e,i)=>e.d==sel?`<div class="row"><span>${esc(e.h)} ${esc(e.t)}</span><a style="color:var(--b)" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(e.t)}&dates=${gdates(e)}">A Google</a>${del('events',i)}</div>`:'').join('');
+ return h+form('events','Nuevo evento','<input type="time" name="h">')}
+function render(){
+ const hoy=new Date,td=iso(hoy);
+ const week=[...Array(7)].map((_,i)=>{let d=new Date;d.setDate(d.getDate()-(d.getDay()+6)%7+i);return iso(d)});
+ const done=S.tasks.filter(x=>x.ok).length,hd=S.habits.filter(h=>h.d[td]).length,gp=S.goals.length?Math.round(S.goals.reduce((a,g)=>a+ +g.v,0)/S.goals.length):0;
+ const B={
+ focus:box('f','🧘 Modo Enfoque',focusUI()),proj:box('f','📁 Proyectos',projUI()),google:box('f','☁️ Google Drive y Calendar',googleUI()),
+ stats:box('s','✅ Tareas',`<b>${S.tasks.length}</b>${done} completadas`)+box('s','🌿 Hábitos hoy',`<b>${hd}/${S.habits.length}</b>Sigue así`)+box('s','🎯 Progreso',`<b>${gp}%</b><progress max="100" value="${gp}"></progress>`)+box('s','⏱ Enfoque hoy',`<b id="ft">${hm(S.focus[td]||0)}</b><button id="tm">${timer?'Pausar':'Iniciar'}</button> <button data-page="Enfoque">Modo Enfoque</button>`),
+ cal:box(page=='Inicio'?'w':'f','📅 Calendario',calendar()),
+ tasks:box(page=='Inicio'?'':'f','🎯 Enfoque de hoy',checks('tasks')+form('tasks','Nueva tarea')),
+ habits:box(page=='Inicio'?'':'f','🍃 Hábitos de la semana',S.habits.map((h,i)=>`<div class="row"><span>${esc(h.t)}</span>${week.map((d,j)=>`<button class="dot ${h.d[d]?'on':''}" data-hab="${i}:${d}" title="${d}">${'LMXJVSD'[j]}</button>`).join('')}${del('habits',i)}</div>`).join('')+form('habits','Nuevo hábito')),
+ goals:box(page=='Inicio'?'':'f','🏆 Metas',goals('goals')+form('goals','Nueva meta')),
+ week:box(page=='Inicio'?'':'f','🚩 Metas de la semana',goals('week')+form('week','Meta semanal')),
+ journal:box(page=='Inicio'?'w':'f','📖 Diario',S.journal.map((x,i)=>`<div class="row"><i>${x.d}</i><span>${esc(x.t)}</span>${del('journal',i)}</div>`).join('')+form('journal','¿Qué agradeces hoy?')),
+ notes:box(page=='Inicio'?'':'f','📝 Notas rápidas',S.notes.map((x,i)=>`<div class="row"><span>• ${esc(x.t)}</span>${del('notes',i)}</div>`).join('')+form('notes','Nueva nota')),
+ quote:box('q '+(page=='Inicio'?'':'f'),'',`Un pequeño avance cada día suma grandes resultados.`)};
+ const map={Enfoque:['focus'],Proyectos:['proj','google'],Inicio:['stats','cal','tasks','habits','goals','notes','journal','week','quote'],Tareas:['tasks'],Calendario:['cal'],'Hábitos':['habits'],Metas:['goals','week'],Diario:['journal'],Notas:['notes']};
+ $('#main').innerHTML=map[page].map(k=>B[k]).join('');
+ $('#nav').innerHTML='<h2>Arise Tracker</h2>'+pages.map(p=>`<button data-page="${p}" class="${p==page?'on':''}">${p}</button>`).join('');
+ $('#hi').textContent=(S.n?`Hola, ${S.n}${S.a?` · ${S.a} años`:''}`:'Mejores planes, mejores hábitos')+' — '+hoy.toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long'});
+ $('#av').src=S.p||'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><text x="8" y="25" font-size="20">👤</text></svg>';
+}
+function layout(){const m=S.mode=='m'||(S.mode=='auto'&&innerWidth<800);document.body.classList.toggle('m',m);$('#vp').content=S.mode=='pc'?'width=1100':'width=device-width,initial-scale=1';$('#mode').value=S.mode}
+document.addEventListener('click',e=>{
+ const t=e.target.closest('button,[data-day]');if(!t)return;const d=t.dataset;
+ if(d.page)page=d.page;else if(d.day){sel=d.day}
+ else if(d.view){view=d.view;ref=new Date(sel+'T12:00')}
+ else if(d.mv){const n=+d.mv;if(view=='Mes'){ref.setDate(1);ref.setMonth(ref.getMonth()+n)}else{ref.setDate(ref.getDate()+n*(view=='Semana'?7:1));sel=iso(ref)}}
+ else if(d.del){const[k,i]=d.del.split(':');S[k].splice(i,1)}
+ else if(d.hab){const[i,k]=d.hab.split(':');S.habits[i].d[k]=!S.habits[i].d[k]}
+ else if(t.id=='tm')toggle()
+ else if(t.id=='edit'){const f=$('#pf');f.n.value=S.n;f.a.value=S.a;$('#dlg').showModal();return}
+ else return;
+ save();render()});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.id=='mode'){S.mode=t.value;save();layout()}
+ else if(t.dataset.chk){S.tasks[t.dataset.chk].ok=t.checked;save();render()}
+ else if(t.dataset.range){save();render()}});
+document.addEventListener('input',e=>{const r=e.target.dataset.range;if(r){const[k,i]=r.split(':');S[k][i].v=e.target.value;$('#'+k+i).textContent=e.target.value}});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,k=f.dataset.add;
+ if(k){const x={t:f.t.value.trim()};if(!x.t)return;if(k=='folders')x.id=Date.now();if(k=='events'){x.d=sel;x.h=f.h.value}if(k=='habits')x.d={};if(k=='goals'||k=='week')x.v=0;if(k=='journal')x.d=iso(new Date);S[k].push(x);save();render();return}
+ S.n=f.n.value.trim();S.a=f.a.value;const file=f.p.files[0],end=()=>{save();render();$('#dlg').close();f.p.value=''};
+ if(!file)return end();
+ const img=new Image;img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=200;const s=Math.min(img.width,img.height);c.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,200,200);S.p=c.toDataURL('image/jpeg',.85);URL.revokeObjectURL(img.src);end()};
+ img.src=URL.createObjectURL(file)});
+addEventListener('resize',()=>{if(S.mode=='auto')layout()});
+
+// Modo Enfoque: todo el tiempo transcurrido suma en "Enfoque hoy"
+let dur=1500,left=1500,last=0;
+const mmss=s=>String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+function tick(){const n=Math.min(left,Math.floor((Date.now()-last)/1000));if(n<1)return;last+=n*1000;left-=n;const k=iso(new Date);S.focus[k]=(S.focus[k]||0)+n;save();
+ const f=$('#ft'),c=$('#cd');if(f)f.textContent=hm(S.focus[k]);if(c)c.textContent=mmss(left);
+ if(!left){clearInterval(timer);timer=null;left=dur;navigator.vibrate?.(500);render();alert('¡Sesión de enfoque completada!')}}
+function toggle(){if(timer){tick();clearInterval(timer);timer=null}else{last=Date.now();timer=setInterval(tick,250)}}
+const btn=(a,t,v='')=>`<button data-a="${a}" data-v="${v}">${t}</button>`;
+const focusUI=()=>`<div class="big" id="cd">${mmss(left)}</div><div class="bar">${[15,25,50].map(m=>btn('min',m+' min',m)).join('')}<input id="cm" type="number" min="1" max="240" placeholder="Otro (min)" style="width:105px"></div><div class="bar"><button id="tm" class="on">${timer?'Pausar':'Iniciar'}</button>${btn('reset','Reiniciar')}</div><p style="text-align:center">Enfoque hoy: <b id="ft">${hm(S.focus[iso(new Date)]||0)}</b></p>`;
+// Proyectos: carpetas en localStorage, archivos en IndexedDB
+let cur=0,files=[],drive=[],preview='';
+const db=new Promise((ok,no)=>{const q=indexedDB.open('arise',1);q.onupgradeneeded=()=>q.result.createObjectStore('f',{keyPath:'id',autoIncrement:true});q.onsuccess=()=>ok(q.result);q.onerror=no});
+const idb=async(mode,fn)=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction('f',mode),q=fn(t.objectStore('f'));t.oncomplete=()=>ok(q.result);t.onerror=no})};
+async function load(){files=await idb('readonly',o=>o.getAll());render()}
+const add=async(name,blob)=>{await idb('readwrite',o=>o.add({fid:cur,name,blob}));await load()};
+const download=(blob,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+function projUI(){
+ const list=S.folders.map(f=>`<button data-a="open" data-v="${f.id}" class="${f.id==cur?'on':''}">📁 ${esc(f.t)}</button>`).join('');
+ let h=`<div class="bar" style="justify-content:start">${list}</div>${form('folders','Nueva carpeta')}<div class="bar" style="justify-content:start">${btn('xls','Exportar mis datos a Excel')}</div>`;
+ if(!S.folders.some(f=>f.id==cur))return h+'<p>Crea o abre una carpeta para guardar archivos.</p>';
+ h+=`<p><label>Importar Excel: <input type="file" id="imp" accept=".xlsx,.xls,.csv"></label> ${btn('rmdir','Borrar carpeta')}</p>`;
+ h+=files.filter(f=>f.fid==cur).map(f=>`<div class="row"><span>${esc(f.name)}</span>${btn('see','Ver',f.id)}${btn('down','Exportar',f.id)}${btn('up','A Drive',f.id)}${btn('rm','✕',f.id)}</div>`).join('');
+ return h+`<div style="overflow:auto">${preview}</div>`}
+// Google
+let token='',exp=0;
+const G='https://www.googleapis.com/';
+const googleUI=()=>`<input id="cid" placeholder="ID de cliente OAuth de Google" value="${esc(S.cid)}" style="width:100%"><div class="bar" style="justify-content:start">${btn('dlist','Ver Excel de Drive')}${btn('cimp','Traer de Calendar')}${btn('cexp','Enviar a Calendar')}<a href="https://drive.google.com" target="_blank" rel="noopener">Abrir Drive</a></div>`+drive.map(f=>`<div class="row"><span>${esc(f.name)}</span>${btn('dget','Importar',f.id)}</div>`).join('');
+function auth(){return new Promise((ok,no)=>{
+ if(token&&Date.now()<exp)return ok();
+ if(!S.cid||!window.google)return no(Error('Falta el ID de cliente o no cargó Google (revisa tu conexión).'));
+ google.accounts.oauth2.initTokenClient({client_id:S.cid,scope:['drive.readonly','drive.file','calendar.events'].map(x=>G+'auth/'+x).join(' '),
+  callback:r=>{if(r.error)return no(Error(r.error));token=r.access_token;exp=Date.now()+3500000;ok()},error_callback:e=>no(Error(e.type))}).requestAccessToken()})}
+async function api(u,o={}){await auth();const r=await fetch(G+u,{...o,headers:{Authorization:'Bearer '+token,...o.headers}});if(!r.ok)throw Error('Google respondió '+r.status);return r}
+const nextDay=d=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+1);return iso(x)};
+function times(e){if(!e.h)return{start:{date:e.d},end:{date:nextDay(e.d)}};const z=Intl.DateTimeFormat().resolvedOptions().timeZone,a=new Date(e.d+'T'+e.h),b=new Date(+a+3600000);return{start:{dateTime:a.toISOString(),timeZone:z},end:{dateTime:b.toISOString(),timeZone:z}}}
+const gdates=e=>{const t=times(e);return[t.start,t.end].map(x=>(x.date||x.dateTime).replace(/[-:]|\.\d{3}/g,'')).join('/')};
+const actions={
+ min:v=>{if(timer)toggle();dur=left=v*60},reset:()=>{if(timer)toggle();left=dur},
+ open:v=>{cur=+v;preview=''},
+ rmdir:async()=>{if(!confirm('¿Borrar la carpeta y sus archivos?'))return;for(const f of files.filter(f=>f.fid==cur))await idb('readwrite',o=>o.delete(f.id));S.folders=S.folders.filter(f=>f.id!=cur);await load()},
+ rm:async v=>{if(confirm('¿Borrar archivo?')){await idb('readwrite',o=>o.delete(+v));preview='';await load()}},
+ down:v=>{const f=files.find(f=>f.id==v);download(f.blob,f.name)},
+ see:async v=>{const f=files.find(f=>f.id==v),w=XLSX.read(await f.blob.arrayBuffer()),rows=XLSX.utils.sheet_to_json(w.Sheets[w.SheetNames[0]],{header:1,defval:''});preview='<table>'+rows.slice(0,30).map(r=>'<tr>'+r.map(c=>`<td>${esc(c)}</td>`).join('')+'</tr>').join('')+'</table>'},
+ xls:()=>{const w=XLSX.utils.book_new();for(const[k,n]of[['tasks','Tareas'],['events','Eventos'],['goals','Metas'],['journal','Diario']])XLSX.utils.book_append_sheet(w,XLSX.utils.json_to_sheet(S[k]),n);XLSX.utils.book_append_sheet(w,XLSX.utils.json_to_sheet(Object.entries(S.focus).map(([fecha,s])=>({fecha,minutos:Math.round(s/60)}))),'Enfoque');XLSX.writeFile(w,'arise-tracker.xlsx')},
+ up:async v=>{const f=files.find(f=>f.id==v),body=new Blob(['--x\r\nContent-Type: application/json\r\n\r\n',JSON.stringify({name:f.name}),'\r\n--x\r\nContent-Type: application/octet-stream\r\n\r\n',f.blob,'\r\n--x--'],{type:'multipart/related; boundary=x'});await api('upload/drive/v3/files?uploadType=multipart',{method:'POST',body});alert('Subido a Drive')},
+ dlist:async()=>{const q="trashed=false and (mimeType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' or mimeType='application/vnd.ms-excel' or mimeType='text/csv')";drive=(await(await api('drive/v3/files?pageSize=30&fields=files(id,name)&q='+encodeURIComponent(q))).json()).files;if(!drive.length)alert('No hay archivos Excel o CSV en tu Drive')},
+ dget:async v=>{if(!S.folders.some(f=>f.id==cur))return alert('Primero abre una carpeta');await add(drive.find(f=>f.id==v).name,await(await api(`drive/v3/files/${v}?alt=media`)).blob());alert('Importado')},
+ cimp:async()=>{const j=await(await api('calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=100&timeMin='+new Date().toISOString())).json();let n=0;for(const e of j.items){if(S.events.some(x=>x.gid==e.id))continue;const d=e.start.dateTime&&new Date(e.start.dateTime);S.events.push({gid:e.id,t:e.summary||'(sin título)',d:d?iso(d):e.start.date,h:d?d.toTimeString().slice(0,5):''});n++}alert(n+' eventos importados')},
+ cexp:async()=>{let n=0;for(const e of S.events.filter(e=>!e.gid)){const r=await api('calendar/v3/calendars/primary/events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({summary:e.t,...times(e)})});e.gid=(await r.json()).id;save();n++}alert(n+' eventos enviados')}
+};
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]');if(!t)return;try{await actions[t.dataset.a](t.dataset.v);save();render()}catch(x){alert('No se pudo: '+x.message)}});
+document.addEventListener('change',async e=>{const t=e.target;
+ if(t.id=='cid'){S.cid=t.value.trim();token='';save()}
+ else if(t.id=='cm'&&t.value>0){actions.min(Math.min(240,Math.round(t.value)));render()}
+ else if(t.id=='imp'&&t.files[0])try{await add(t.files[0].name,t.files[0])}catch(x){alert('No se pudo guardar el archivo')}});
+layout();render();load().catch(()=>{});
+</script></body></html>
